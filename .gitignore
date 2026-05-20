@@ -1,0 +1,11 @@
+node_modules/
+dist/
+release/
+storage/
+logs/
+*.log
+.DS_Store
+Thumbs.db
+db/*.db
+temp_path_data.txt
+test-tmp/
