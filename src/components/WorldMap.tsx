@@ -3,12 +3,20 @@ import { useI18n } from '../i18n/I18nContext';
 import { useAPI } from '../hooks/useAPI';
 import type { Artist } from '../types';
 import { COUNTRIES, getCountryCode } from '../data/countries';
+import { BORDER_PATHS, BORDER_ISO } from '../data/borderPaths';
+import { COUNTRY_REGIONS } from '../data/countryRegions';
+import { LAND_PATH } from '../data/landPath';
 
 const MAP_W = 1000;
 const MAP_H = 500;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 6;
-const DOT_R = 2;
+const DOT_R = 1.6;
+const COUNTRY_BY_CODE = new Map(COUNTRIES.map(c => [c.code, c]));
+
+function dotRadius(count: number): number {
+  return DOT_R * (1 + Math.log2(Math.max(1, count) + 1) * 0.22);
+}
 
 function project(lat: number, lng: number): [number, number] {
   const x = ((lng + 180) / 360) * MAP_W;
@@ -71,6 +79,8 @@ export default function WorldMap({ artists, highlightedCountry, highlightedArtis
   const dragStartPos = useRef({ x: 0, y: 0 });
   const dragStartDot = useRef({ x: 0, y: 0 });
   const dotWasDragged = useRef(false);
+  const mapWasPanned = useRef(false);
+  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
@@ -127,6 +137,7 @@ export default function WorldMap({ artists, highlightedCountry, highlightedArtis
       if (isPanning.current) {
         const dx = e.clientX - lastPos.current.x;
         const dy = e.clientY - lastPos.current.y;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) mapWasPanned.current = true;
         const svg = svgRef.current;
         if (!svg) return;
         const rect = svg.getBoundingClientRect();
@@ -161,16 +172,38 @@ export default function WorldMap({ artists, highlightedCountry, highlightedArtis
     isPanning.current = false;
   }, [draggingDotId, dotPositions, api]);
 
+  function consumeGestureFlags(): boolean {
+    if (dotWasDragged.current) { dotWasDragged.current = false; return true; }
+    if (mapWasPanned.current) { mapWasPanned.current = false; return true; }
+    return false;
+  }
+
   const handleDotClick = useCallback((e: React.MouseEvent, artist: Artist) => {
     e.stopPropagation();
     if (dotWasDragged.current) return;
     onArtistClick(artist);
   }, [onArtistClick]);
 
+  const handleCountryClick = useCallback((e: React.MouseEvent, iso: string) => {
+    e.stopPropagation();
+    if (consumeGestureFlags()) return;
+    setSelectedCountry(prev => prev === iso ? null : iso);
+  }, []);
+
+  const handleSvgClick = useCallback(() => {
+    if (consumeGestureFlags()) return;
+    setSelectedCountry(null);
+  }, []);
+
   const dots = useMemo(() => {
-    const result = artists.map((artist) => {
+    const result = artists
+      .filter(artist => {
+        if (!selectedCountry) return true;
+        return getCountryCode(artist.nationality) === selectedCountry;
+      })
+      .map((artist) => {
       const code = getCountryCode(artist.nationality);
-      const country = code ? COUNTRIES.find(c => c.code === code) : undefined;
+      const country = code ? COUNTRY_BY_CODE.get(code) : undefined;
 
       let cx: number;
       let cy: number;
@@ -196,26 +229,39 @@ export default function WorldMap({ artists, highlightedCountry, highlightedArtis
       }
 
       const dotOpacity = opacityLevel(artist.artwork_count);
-      const dotR = DOT_R + hashToUnit(artist.id, (code || artist.name) + 'r') * 1.5;
+      const dotR = dotRadius(artist.artwork_count);
       const fillColor = artistColor(artist.id);
 
       return { artist, code: code || '', cx, cy, fillColor, dotOpacity, dotR };
     });
     return result;
-  }, [artists, persistedPositions]);
+  }, [artists, persistedPositions, selectedCountry]);
+
+  const countryElements = useMemo(() =>
+    COUNTRY_REGIONS.map((c) => (
+      <path
+        key={c.iso}
+        d={c.path}
+        onClick={(e) => handleCountryClick(e, c.iso)}
+        style={{ cursor: 'pointer' }}
+      />
+    )),
+    [handleCountryClick]
+  );
+
+  const borderElements = useMemo(() =>
+    BORDER_PATHS.map((d, i) => {
+      const active = selectedCountry && BORDER_ISO[i]?.includes(selectedCountry);
+      return <path key={i} d={d} opacity={selectedCountry ? (active ? 0.4 : 0.12) : 0.2} />;
+    }),
+    [selectedCountry]
+  );
 
   const containerCursor = scale > 1 ? (isPanning.current ? 'grabbing' : 'grab') : 'default';
-
-  const landTransform = `translate(${(translate.x / MAP_W) * 100}%, ${(translate.y / MAP_H) * 100}%) scale(${scale})`;
 
   return (
     <div className="world-map" style={{ cursor: containerCursor }}>
       <div className="world-map__svg-wrap">
-        {/* Land overlay — CSS-masked div for reliable rendering across all environments */}
-        <div
-          className="world-map__land"
-          style={{ transform: landTransform, transformOrigin: '0 0' }}
-        />
         <svg
           ref={svgRef}
           viewBox={`0 0 ${MAP_W} ${MAP_H}`}
@@ -226,8 +272,19 @@ export default function WorldMap({ artists, highlightedCountry, highlightedArtis
           onMouseUp={handleSvgMouseUp}
           onMouseLeave={handleSvgMouseUp}
           onDoubleClick={handleDoubleClick}
+          onClick={handleSvgClick}
         >
           <g transform={`translate(${translate.x},${translate.y}) scale(${scale})`}>
+            {/* Land fill — rendered inside SVG, perfectly aligned */}
+            <path d={LAND_PATH} className="world-map__land-path" />
+            {/* Clickable country regions */}
+            <g fill="none" stroke="none" pointerEvents="all">
+              {countryElements}
+            </g>
+            {/* Country borders — selected country edges highlighted */}
+            <g fill="none" className="world-map__borders" strokeWidth="0.15">
+              {borderElements}
+            </g>
             {/* Dots */}
           {dots.map((d) => {
             const { artist, code, cx, cy, fillColor, dotOpacity, dotR } = d;

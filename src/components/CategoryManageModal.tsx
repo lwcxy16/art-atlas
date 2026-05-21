@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { useI18n } from '../i18n/I18nContext';
-import { getCategoryLabel, addCustomCategoryTranslation, removeCustomCategoryTranslation } from '../data/constants';
+import { getCategoryLabel, addCustomCategoryTranslation, removeCustomCategoryTranslation, PROTECTED_CATEGORIES } from '../data/constants';
 
 interface CategoryManageModalProps {
   open: boolean;
@@ -70,7 +70,7 @@ export default function CategoryManageModal({ open, categories, onSave, onClose 
         <div className="modal__body" style={{ gap: 6 }}>
           {categories.map((name, i) => {
               const display = getCategoryLabel(name, lang, t);
-              const isAll = name === 'All';
+              const isProtected = PROTECTED_CATEGORIES.has(name);
               return (
             <div
               key={name}
@@ -89,7 +89,7 @@ export default function CategoryManageModal({ open, categories, onSave, onClose 
                 </svg>
               </span>
               <span className="category-manage__name">{display}</span>
-              {!isAll && (
+              {!isProtected && (
                 <button
                   className="category-manage__del"
                   onClick={() => handleDelete(name)}

@@ -1,17 +1,16 @@
 import type { ArtworkType, SortMode } from '../types';
 import type { Lang } from '../i18n/translations';
 
-export const CATEGORIES: ('All' | ArtworkType)[] = ['All', 'Photography', 'Painting', 'Sculpture', 'Installation', 'Architecture', 'Other'];
+export const ALL = 'All';
+export const FAVORITES = 'Favorites';
+export const PROTECTED_CATEGORIES = new Set([ALL, FAVORITES]);
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  'All': '全部', 'Photography': '摄影', 'Painting': '绘画',
-  'Sculpture': '雕塑', 'Installation': '装置', 'Architecture': '建筑', 'Other': '其他',
-};
+export const CATEGORIES: ('All' | ArtworkType | 'Favorites')[] = ['All', 'Photography', 'Painting', 'Sculpture', 'Installation', 'Architecture', 'Other', 'Favorites'];
 
-export const TYPE_LABELS: Record<string, string> = {
-  'Photography': '摄影', 'Painting': '绘画', 'Sculpture': '雕塑',
-  'Installation': '装置', 'Architecture': '建筑', 'Other': '其他',
-};
+export function normalizeCategoryOrder(cats: string[]): string[] {
+  const result = cats.filter(c => c !== 'Favorites');
+  return ['All', ...result.filter(c => c !== 'All'), 'Favorites'];
+}
 
 const DEFAULT_TYPE_OPTIONS: ArtworkType[] = ['Photography', 'Painting', 'Sculpture', 'Installation', 'Architecture', 'Other'];
 
@@ -22,15 +21,12 @@ export function getTypeOptions(): ArtworkType[] {
     if (raw) {
       const arr: string[] = JSON.parse(raw);
       if (Array.isArray(arr)) {
-        return arr.filter((c): c is ArtworkType => c !== 'All');
+        return arr.filter((c): c is ArtworkType => !PROTECTED_CATEGORIES.has(c));
       }
     }
   } catch { /* ignore */ }
   return [...DEFAULT_TYPE_OPTIONS];
 }
-
-// Keep for backward compatibility
-export const TYPE_OPTIONS: ArtworkType[] = [...DEFAULT_TYPE_OPTIONS];
 
 // Custom category translations — allows user-added categories to support bilingual display
 type CustomTranslations = Record<string, { zh: string; en: string }>;

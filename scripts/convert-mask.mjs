@@ -5,21 +5,28 @@ import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
-const png = readFileSync(join(root, 'public/land_mask.png'));
+const png = readFileSync(join(root, 'reference/land_mask.png'));
 
-potrace.trace(png, { turdSize: 2, optTolerance: 0.4 }, (err, svg) => {
+potrace.trace(png, { turdSize: 1, optTolerance: 0.2, alphaMax: 0 }, (err, svg) => {
   if (err) { console.error(err); process.exit(1); }
-  // Extract just the path data
-  const pathMatch = svg.match(/<path[^>]*d="([^"]*)"/g);
-  if (pathMatch) {
-    const paths = pathMatch.map(p => {
-      const d = p.match(/d="([^"]*)"/)[1];
-      return d;
-    });
-    writeFileSync(join(root, 'scripts/mask-paths.json'), JSON.stringify(paths, null, 2));
-    console.log(`Extracted ${paths.length} path(s)`);
-  }
-  // Also save full SVG for reference
-  writeFileSync(join(root, 'scripts/land_mask_vector.svg'), svg);
-  console.log('Saved full SVG to scripts/land_mask_vector.svg');
+
+  // Insert black background rect + white continent path
+  // Black=ocean (mask hidden), white=land (mask visible) — works in all browsers
+  const tag = svg.match(/<svg([^>]*)>/)[0];
+  const pathD = svg.match(/d="([^"]+)"/)[1];
+  const w = svg.match(/width="(\d+)"/)[1];
+  const h = svg.match(/height="(\d+)"/)[1];
+
+  const out = `${tag}
+  <path fill="#fff" d="${pathD}"/>
+</svg>`;
+
+  writeFileSync(join(root, 'public', 'land_mask.svg'), out);
+  console.log('Saved public/land_mask.svg (black ocean + white land)');
+
+  writeFileSync(join(root, 'scripts', 'land_mask_vector.svg'), out);
+
+  const content = 'export const LAND_PATH = ' + JSON.stringify(pathD) + ';\n';
+  writeFileSync(join(root, 'src', 'data', 'landPath.ts'), content);
+  console.log('Updated src/data/landPath.ts (' + pathD.length + ' chars)');
 });

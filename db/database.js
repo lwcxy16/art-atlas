@@ -227,6 +227,14 @@ function applyArtworkSort(query, sort) {
   }
 }
 
+function appendCategoryFilter(query, params, category) {
+  if (!category || category === 'All') return { query, params };
+  if (category === 'Favorites') {
+    return { query: query + ' AND aw.favorite = 1', params };
+  }
+  return { query: query + ' AND aw.type = ?', params: [...params, category] };
+}
+
 function getArtworksByArtist(artistId, category, sort) {
   let query = `
     SELECT aw.*, a.name as artist_name, a.nationality as artist_nationality
@@ -234,14 +242,8 @@ function getArtworksByArtist(artistId, category, sort) {
     LEFT JOIN artists a ON aw.artist_id = a.id
     WHERE aw.artist_id = ?
   `;
-  const params = [artistId];
-
-  if (category && category !== 'All') {
-    query += ' AND aw.type = ?';
-    params.push(category);
-  }
-
-  return all(applyArtworkSort(query, sort), params);
+  let { query: q, params } = appendCategoryFilter(query, [artistId], category);
+  return all(applyArtworkSort(q, sort), params);
 }
 
 function updateArtwork(artworkId, fields) {
@@ -294,14 +296,8 @@ function getAllArtworks(category, sort) {
     LEFT JOIN artists a ON aw.artist_id = a.id
     WHERE 1=1
   `;
-  const params = [];
-
-  if (category && category !== 'All') {
-    query += ' AND aw.type = ?';
-    params.push(category);
-  }
-
-  return all(applyArtworkSort(query, sort), params);
+  let { query: q, params } = appendCategoryFilter(query, [], category);
+  return all(applyArtworkSort(q, sort), params);
 }
 
 function searchArtworks(query) {

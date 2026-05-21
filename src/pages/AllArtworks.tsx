@@ -8,31 +8,21 @@ import Header from '../components/Header';
 import { useAPI } from '../hooks/useAPI';
 import { useTheme } from '../hooks/useTheme';
 import { imgSrc } from '../lib/imgSrc';
-import { CATEGORIES, SORT_OPTIONS, getCategoryLabel } from '../data/constants';
+import { CATEGORIES, SORT_OPTIONS, getCategoryLabel, normalizeCategoryOrder } from '../data/constants';
 import { useI18n } from '../i18n/I18nContext';
-import type { Artwork, ArtworkType, SortMode, UploadResult, SaveArtworkData } from '../types';
+import type { Artwork, SortMode, UploadResult, SaveArtworkData } from '../types';
 
 const LS_CATEGORIES_PREFIX = 'art-atlas-custom-categories-';
 
 function loadCategories(): string[] {
-  const merged = new Set<string>(CATEGORIES);
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(LS_CATEGORIES_PREFIX)) {
-        const raw = localStorage.getItem(key);
-        if (raw) {
-          const arr = JSON.parse(raw);
-          if (Array.isArray(arr)) {
-            for (const cat of arr) {
-              if (cat !== 'All') merged.add(cat);
-            }
-          }
-        }
-      }
+    const raw = localStorage.getItem(LS_CATEGORIES_PREFIX + 'all');
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length > 0) return normalizeCategoryOrder(arr);
     }
   } catch { /* ignore */ }
-  return [...merged];
+  return [...CATEGORIES];
 }
 
 function saveCategories(cats: string[]) {
@@ -55,16 +45,16 @@ export default function AllArtworks() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchCache = useRef<Map<number, Artwork>>(new Map());
-  const [categories, setCategories] = useState<string[]>(loadCategories);
+  const [categories, setCategories] = useState<string[]>(() => loadCategories());
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadResults, setUploadResults] = useState<UploadResult[]>([]);
 
   function handleSaveCategories(newCats: string[]) {
-    if (!newCats.includes('All')) newCats = ['All', ...newCats];
-    setCategories(newCats);
-    saveCategories(newCats);
-    if (!newCats.includes(category)) setCategory('All');
+    const normalized = normalizeCategoryOrder(newCats);
+    setCategories(normalized);
+    saveCategories(normalized);
+    if (!normalized.includes(category)) setCategory('All');
   }
 
   const loadData = useCallback(async () => {

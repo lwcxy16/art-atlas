@@ -254,17 +254,14 @@ const NATIONALITY_TO_CODE: Record<string, string> = {
   'Luxembourg': 'LU', '卢森堡': 'LU',
 };
 
+const NATIONALITY_LOWER = new Map<string, string>(
+  Object.entries(NATIONALITY_TO_CODE).map(([k, v]) => [k.toLowerCase(), v])
+);
+
 export function getCountryCode(nationality: string | null): string | null {
   if (!nationality) return null;
   const trimmed = nationality.trim();
-  // Exact match first
-  if (NATIONALITY_TO_CODE[trimmed]) return NATIONALITY_TO_CODE[trimmed];
-  // Case-insensitive fallback
-  const lower = trimmed.toLowerCase();
-  for (const [key, code] of Object.entries(NATIONALITY_TO_CODE)) {
-    if (key.toLowerCase() === lower) return code;
-  }
-  return null;
+  return NATIONALITY_TO_CODE[trimmed] || NATIONALITY_LOWER.get(trimmed.toLowerCase()) || null;
 }
 
 export function getCountryName(code: string): string {

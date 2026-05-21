@@ -8,22 +8,22 @@ import UploadDrawer from '../components/UploadDrawer';
 import { useAPI } from '../hooks/useAPI';
 import { useTheme } from '../hooks/useTheme';
 import { imgSrc } from '../lib/imgSrc';
-import { CATEGORIES, SORT_OPTIONS, getCategoryLabel } from '../data/constants';
+import { CATEGORIES, SORT_OPTIONS, getCategoryLabel, normalizeCategoryOrder } from '../data/constants';
 import { useI18n } from '../i18n/I18nContext';
 import type { Artist, Artwork, ArtworkType, SortMode, UploadResult, SaveArtworkData } from '../types';
 
 const LS_CATEGORIES_PREFIX = 'art-atlas-custom-categories-';
 
 function loadCategories(artistId: number | null): string[] {
-  if (!artistId) return [...CATEGORIES];
+  if (!artistId) return CATEGORIES;
   try {
     const raw = localStorage.getItem(LS_CATEGORIES_PREFIX + artistId);
     if (raw) {
       const arr = JSON.parse(raw);
-      if (Array.isArray(arr) && arr.length > 0) return arr;
+      if (Array.isArray(arr) && arr.length > 0) return normalizeCategoryOrder(arr);
     }
   } catch { /* ignore */ }
-  return [...CATEGORIES];
+  return CATEGORIES;
 }
 
 function saveCategories(artistId: number | null, cats: string[]) {
@@ -265,10 +265,10 @@ export default function ArtistGallery() {
   }
 
   function handleSaveCategories(newCats: string[]) {
-    if (!newCats.includes('All')) newCats = ['All', ...newCats];
-    setCategories(newCats);
-    saveCategories(artistId, newCats);
-    if (!newCats.includes(category)) setCategory('All');
+    const normalized = normalizeCategoryOrder(newCats);
+    setCategories(normalized);
+    saveCategories(artistId, normalized);
+    if (!normalized.includes(category)) setCategory('All');
   }
 
   return (

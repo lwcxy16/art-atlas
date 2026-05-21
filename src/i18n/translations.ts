@@ -117,6 +117,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     'category.Installation': '装置',
     'category.Architecture': '建筑',
     'category.Other': '其他',
+    'category.Favorites': '收藏',
 
     // Sort labels
     'sort.recent': '最近添加',
@@ -233,6 +234,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     'category.Installation': 'Installation',
     'category.Architecture': 'Architecture',
     'category.Other': 'Other',
+    'category.Favorites': 'Favorites',
 
     'sort.recent': 'Recent',
     'sort.time_desc': 'Year ↓',
